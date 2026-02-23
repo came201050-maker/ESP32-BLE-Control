@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>ESP32 BLE Control</title>
+</head>
+<body>
+  <h1>ESP32 BLE コントロール</h1>
+  <button id="connectBtn">接続</button>
+  <button id="buzzerOnBtn" disabled>ブザーON</button>
+  <button id="buzzerOffBtn" disabled>ブザーOFF</button>
+  <div id="status">未接続</div>
+
+  <script>
+    let bleDevice;
+    let characteristic;
+
+    const SERVICE_UUID = "12345678-1234-1234-1234-1234567890ab";
+    const CHARACTERISTIC_UUID = "abcd1234-1234-1234-1234-1234567890ab";
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      try {
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }]
+        });
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        characteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+        // Notify受信設定
+        await characteristic.startNotifications();
+        characteristic.addEventListener('characteristicvaluechanged', event => {
+          const value = new TextDecoder().decode(event.target.value);
+          document.getElementById('status').innerText = "通知: " + value;
+        });
+
+        document.getElementById('status').innerText = "接続成功";
+        document.getElementById('buzzerOnBtn').disabled = false;
+        document.getElementById('buzzerOffBtn').disabled = false;
+      } catch (err) {
+        console.log(err);
+        document.getElementById('status').innerText = "接続失敗: " + err;
+      }
+    });
+
+    document.getElementById('buzzerOnBtn').addEventListener('click', async () => {
+      if (characteristic) {
+        await characteristic.writeValue(new TextEncoder().encode("0")); // ブザーON
+      }
+    });
+
+    document.getElementById('buzzerOffBtn').addEventListener('click', async () => {
+      if (characteristic) {
+        await characteristic.writeValue(new TextEncoder().encode("1")); // ブザーOFF
+      }
+    });
+  </script>
+</body>
+</html>
